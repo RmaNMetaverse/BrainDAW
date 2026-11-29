@@ -2,7 +2,7 @@
 
 Android requests a larger audio buffer and stops visualizer rendering while the notification shade or another app takes focus. BrainDAW still leaves audio focus with the music app.
 
-The four-corner Nature pad mixes Fireside, Rainstorm, Ocean Coast, and Rainforest by default. Each corner has independent settings. The library adds seven pure brainwave presets and eight original restful soundscapes.
+Bilateral Beats adds soft left–right bass pulses, EMDR-inspired alternating sets, and five presets. Browse the new preset grid by name, category, or enabled engines. Each engine's power switch stops its audio processing and keeps its level and settings.
 
 - `BrainDAW-Android.apk` is the signed APK for direct installation. Starting with v0.2.3, GitHub builds use a permanent signing key and support in-place updates.
 - `BrainDAW-Android-unsigned.aab` is the App Bundle for signing with a Google Play upload key.

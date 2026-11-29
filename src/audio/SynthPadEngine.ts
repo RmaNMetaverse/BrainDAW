@@ -1,5 +1,5 @@
 import type { SynthPadParams } from '../types/audio';
-import { gain, lowpass, oscillator } from './utils/audioGraph';
+import { afterAudioTime, fadeOut, gain, lowpass, oscillator, retireWorklet } from './utils/audioGraph';
 import { initialVoicing, midiToHz, neighboringNotes } from './utils/musicTheory';
 import { lerp, smoothParam } from './utils/smoothing';
 
@@ -12,6 +12,7 @@ export class SynthPadEngine {
   private readonly sub;
   private readonly filters;
   private readonly filterLfo;
+  private readonly ensembleLfo;
   private readonly filterDepth;
   private readonly reverb;
   private readonly reverbLevel;
@@ -47,7 +48,7 @@ export class SynthPadEngine {
     const filtered = voiceBus.connect(this.filters[0]).connect(this.filters[1]);
     filtered.connect(this.output);
 
-    const ensembleLfo = oscillator(context, 0.18);
+    const ensembleLfo = this.ensembleLfo = oscillator(context, 0.18);
     for (const [time, side] of [[0.018, -0.75], [0.024, 0.75]]) {
       const delay = context.createDelay(0.07);
       delay.delayTime.setValueAtTime(time, context.currentTime);
@@ -72,7 +73,7 @@ export class SynthPadEngine {
     const previous = this.params;
     this.params = params;
     const now = this.context.currentTime;
-    smoothParam(this.output.gain, params.enabled ? params.volume : 0, now);
+    smoothParam(this.output.gain, params.volume, now);
     smoothParam(this.filterLfo.frequency, params.filterLfoRateHz, now);
     smoothParam(this.filterDepth.gain, params.filterLfoDepth * params.filterCutoffHz * 0.65, now);
     smoothParam(this.reverbLevel.gain, 0.15 + params.shimmerAmount * 0.26, now);
@@ -104,6 +105,18 @@ export class SynthPadEngine {
       this.voices.forEach(({ envelope }) => smoothParam(envelope.gain, 0.085, now, 1.5));
     }
     if (!previous || previous.evolutionSpeed !== params.evolutionSpeed) this.nextEvolution = now + lerp(36, 10, params.evolutionSpeed);
+  }
+
+  dispose() {
+    const end = fadeOut(this.context, this.output);
+    const sources = [...this.voices.flatMap(({ a, b }) => [a, b]), this.sub, this.filterLfo, this.ensembleLfo];
+    for (const source of sources) source.stop(end);
+    retireWorklet(this.reverb, end);
+    afterAudioTime(this.context, end, () => {
+      for (const source of sources) source.disconnect();
+      this.reverb.disconnect();
+      this.output.disconnect();
+    });
   }
 
   private tuneVoice(index: number, note: number, at: number, glide: number) {

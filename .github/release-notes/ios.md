@@ -1,6 +1,6 @@
 # BrainDAW iOS Simulator preview
 
-Blend four independently editable Nature sounds on the XY pad, including a new synthesized fireside. The library adds seven pure brainwave presets and eight original restful soundscapes. Use **Playback settings → Mix with audio from other apps** to control iOS mixing.
+Bilateral Beats adds adjustable stereo bass pulses and five presets. Search the new preset grid by name, category, and enabled engines. Each engine has an independent power switch. Use **Playback settings → Mix with audio from other apps** to control iOS mixing.
 
 `BrainDAW-iOS-Simulator.zip` contains an app built for iOS Simulator. GitHub Actions signs it ad hoc and verifies that it installs and launches on the simulator.
 

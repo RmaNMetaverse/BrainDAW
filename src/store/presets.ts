@@ -1,7 +1,7 @@
 import { database } from './database';
 import { presetCategories } from './factoryPresets';
 import { useAudioStore } from './useAudioStore';
-import type { BrainwaveParams, NatureParams, NeuroScapePreset, SessionStage, SynthPadParams } from '../types/audio';
+import { bilateralPatterns, defaultBilateral, type BilateralParams, type BrainwaveParams, type NatureParams, type NeuroScapePreset, type SessionStage, type SynthPadParams } from '../types/audio';
 
 type Obj = Record<string, unknown>;
 const object = (value: unknown): Obj => value && typeof value === 'object' && !Array.isArray(value) ? value as Obj : {};
@@ -23,6 +23,7 @@ function isNatureBlend(value: unknown) {
 export function parsePreset(value: unknown): NeuroScapePreset {
   const data = object(value);
   const brain = object(data.brainwave), nature = object(data.nature), pad = object(data.synthPad);
+  const bilateral = object(data.bilateral);
   const valid = string(data.id, 100) && string(data.name, 80) && typeof data.createdAt === 'string' && Number.isFinite(Date.parse(data.createdAt)) &&
     (data.description === undefined || string(data.description, 1000)) &&
     (data.category === undefined || choice(data.category, categories)) &&
@@ -37,7 +38,10 @@ export function parsePreset(value: unknown): NeuroScapePreset {
     choice(pad.scale, ['lydian', 'dorian', 'minor_pentatonic', 'sus2_drone', 'aeolian']) &&
     choice(pad.waveform, ['sine', 'triangle', 'warm_saw', 'glass_pad']) &&
     number(pad.detuneCents, 0, 25) && number(pad.filterCutoffHz, 200, 6000) && number(pad.filterLfoRateHz, 0.01, 0.3) &&
-    levels(pad, ['filterLfoDepth', 'evolutionSpeed', 'shimmerAmount']) && number(pad.reverbDecaySec, 2, 16);
+    levels(pad, ['filterLfoDepth', 'evolutionSpeed', 'shimmerAmount']) && number(pad.reverbDecaySec, 2, 16) &&
+    (data.bilateral === undefined || (typeof bilateral.enabled === 'boolean' && levels(bilateral, ['volume', 'kick', 'width']) &&
+      choice(bilateral.pattern, Object.keys(bilateralPatterns)) && number(bilateral.bpm, 30, 180) &&
+      number(bilateral.pitchHz, 45, 160) && number(bilateral.lengthMs, 70, 300)));
   if (!valid) throw new Error('This file does not contain a valid BrainDAW preset.');
 
   let timeline: SessionStage[] | undefined;
@@ -60,7 +64,7 @@ export function parsePreset(value: unknown): NeuroScapePreset {
     category: data.category as NeuroScapePreset['category'], description: data.description as string | undefined,
     masterVolume: data.masterVolume as number, sleepTimerMin: data.sleepTimerMin as number | null, fadeOutSec: data.fadeOutSec as number,
     brainwave: brain as unknown as BrainwaveParams, nature: nature as unknown as NatureParams,
-    synthPad: pad as unknown as SynthPadParams, timeline,
+    synthPad: pad as unknown as SynthPadParams, bilateral: data.bilateral === undefined ? defaultBilateral : bilateral as unknown as BilateralParams, timeline,
   };
 }
 
@@ -72,7 +76,7 @@ export function snapshotPreset(name?: string): NeuroScapePreset {
     description: name ? undefined : state.activePresetDescription,
     createdAt: new Date().toISOString(),
     masterVolume: state.masterVolume, sleepTimerMin: state.sleepTimerMin, fadeOutSec: state.fadeOutSec,
-    brainwave: state.brainwave, nature: state.nature, synthPad: state.synthPad, timeline: state.timeline,
+    brainwave: state.brainwave, nature: state.nature, synthPad: state.synthPad, bilateral: state.bilateral, timeline: state.timeline,
   };
 }
 
@@ -95,7 +99,7 @@ export async function restoreStudio() {
   }
   let save: ReturnType<typeof setTimeout>;
   const select = (state: ReturnType<typeof useAudioStore.getState>) =>
-    [state.activePresetId, state.activePresetCategory, state.activePresetDescription, state.brainwave, state.nature, state.synthPad,
+    [state.activePresetId, state.activePresetCategory, state.activePresetDescription, state.brainwave, state.nature, state.synthPad, state.bilateral,
       state.masterVolume, state.sleepTimerMin, state.fadeOutSec, state.timeline];
   useAudioStore.subscribe(select, () => {
     clearTimeout(save);

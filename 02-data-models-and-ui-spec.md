@@ -142,6 +142,8 @@ export interface BiomePackManifest {
 
 ## 2. State Management (`src/store/useAudioStore.ts`)
 
+The fourth channel stores Bilateral Beats pattern, tempo, bass pitch, pulse length, kick character, stereo width, volume, and power. Older presets may omit it and load with the engine off. The preset library combines text search, categories, and enabled-engine filters. A separate exact-match option limits results to the selected combination. Grid cards identify the enabled engines with labeled icons.
+
 Use **Zustand v5** with `subscribeWithSelector` middleware:
 - **UI State:** `isPlaying`, `isMuted`, `masterVolume`, `activePresetId`, `sleepTimerRemainingSec`, `activeMobileTab` (`'brainwave' | 'nature' | 'synthPad'`), `biomeLoadingState`, `usingProceduralFallback`.
 - **Engine Parameters:** `brainwave`, `nature`, `synthPad`, `timeline`.
@@ -231,5 +233,5 @@ The exact same React components power all 5 platforms, adapting cleanly across b
 ### Mobile (`< 768px` iOS & Android) — Pinned 3-Channel Mixer + Swipeable Engine Deck
 - **Always Visible (Never Hidden Across Tabs):**
   - Top bar: Play/Pause, Active Preset pill, Sleep Timer, Master Volume.
-  - **Pinned 3-Channel Balance Strip:** Compact horizontal/vertical sliders + Mute/Enable dots for **Brainwave**, **Nature**, and **Synth Pad** so the user can rebalance all three engines at any second without navigating away.
+  - **Pinned 4-Channel Balance Strip:** Compact level sliders and engine power controls for **Brainwave**, **Nature**, **Synth Pad**, and **Bilateral Beats**.
 - **Main Scrollable View:** Displays the deep parameters (knobs, sliders, 2D XY pad) for whichever channel pill is tapped (`Brainwave` | `Nature` | `Synth Pad`), with swipe gestures and safe-area padding (`env(safe-area-inset-top)`, `env(safe-area-inset-bottom)`).

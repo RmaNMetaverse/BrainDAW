@@ -7,7 +7,7 @@
 
 ## 1. Master Audio Graph (`src/audio/AudioEngineManager.ts`)
 
-All three engines share a single `AudioContext` (`latencyHint: 'playback'` for stability and low CPU during multi-hour sessions).
+All four engines share a single `AudioContext` (`latencyHint: 'playback'` for stability and low CPU during multi-hour sessions). Bilateral Beats connects to the master gain in stereo alongside the three buses illustrated below.
 
 The Android wrapper requests 180 ms of buffering to give the audio renderer headroom during system UI activity. The visualizer stops drawing when a system overlay takes window focus and resumes when focus returns. The device and WebView determine the actual buffer size.
 
@@ -61,9 +61,14 @@ export function equalPowerCrossfade(t: number): [number, number] {
 ```
 
 ### Master Bus Dynamics & Sleep Timer
-- **Soft Limiter (`DynamicsCompressorNode`):** `threshold: -2`, `knee: 6`, `ratio: 12`, `attack: 0.003`, `release: 0.15` to guarantee zero clipping when all 3 engines peak simultaneously.
+- **Soft Limiter (`DynamicsCompressorNode`):** `threshold: -2`, `knee: 6`, `ratio: 12`, `attack: 0.003`, `release: 0.15` to tame peaks when several engines are mixed.
 - **Play/Pause Fade:** Always ramp `masterPreGain` over `0.35s` on Play/Pause to avoid pops.
 - **Sleep Timer Fade-Out:** When sleep timer reaches `fadeOutSec` remaining, schedule `sleepFadeGain.gain.linearRampToValueAtTime(0.0001, now + fadeOutSec)`, then suspend `AudioContext` on completion to save battery.
+- **Engine Power:** An independent switch keeps the channel level and settings in the store. It ramps the outgoing graph down, stops its sources, retires its worklets, and disconnects the graph. Nature also cancels pending recording loads and one-shots. Re-enabling builds the graph from the current settings. Brainwave timelines retain their place on the audio clock.
+
+### Bilateral Beats
+
+The stereo source worklet advances at `bpm / (60 * sampleRate)` beats per frame. Each step triggers a left pulse, a right pulse, or a rest. The patterns include continuous alternation, alternating sets with rests, pairs, and spaced pulses. A bass sine uses a 16 ms raised-cosine attack and a quadratic decay. Kick character adds an exponential downward pitch glide and a small second harmonic. The width parameter ranges from identical stereo channels to a hard left/right split. The worklet synthesizes the sound on the audio thread without samples or main-thread timers.
 
 ---
 

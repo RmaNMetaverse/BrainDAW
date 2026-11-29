@@ -1,6 +1,6 @@
 # BrainDAW Web
 
-The Nature pad now blends four sounds with independent per-corner settings. The defaults include the new synthesized fireside, rain, sea, and forest. The preset library adds seven pure brainwave presets and eight restful soundscapes.
+Bilateral Beats adds soft left–right bass and kick pulses, including EMDR-inspired alternating sets and five presets. The searchable preset grid filters by category and enabled engines. Engine switches stop audio processing while keeping mixer levels.
 
 Open the [hosted studio](https://rmanmetaverse.github.io/BrainDAW/) or serve the contents of `BrainDAW-Web.zip` over HTTPS or localhost. Install the PWA from a supported browser. After the app finishes caching, the included audio and worklets can load offline.
 

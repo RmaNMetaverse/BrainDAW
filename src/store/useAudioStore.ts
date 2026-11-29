@@ -1,11 +1,11 @@
 import { create } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
-import type { BrainwaveParams, BrainwavePresetId, NatureParams, NatureSoundParams, NeuroScapePreset, SessionStage, SynthPadParams } from '../types/audio';
+import { defaultBilateral, type BilateralParams, type BrainwaveParams, type BrainwavePresetId, type Channel, type NatureParams, type NatureSoundParams, type NeuroScapePreset, type SessionStage, type SynthPadParams } from '../types/audio';
 import { readNatureBlend, type NatureCornerIndex } from '../audio/natureBlend';
 import { brainwaveBands, factoryPresets } from './factoryPresets';
 
-export type Channel = 'brainwave' | 'nature' | 'synthPad';
-type StudioState = Pick<NeuroScapePreset, 'masterVolume' | 'sleepTimerMin' | 'fadeOutSec' | Channel> & {
+type StudioState = Pick<NeuroScapePreset, 'masterVolume' | 'sleepTimerMin' | 'fadeOutSec' | Exclude<Channel, 'bilateral'>> & {
+  bilateral: BilateralParams;
   isPlaying: boolean;
   isMuted: boolean;
   busy: boolean;
@@ -31,6 +31,7 @@ type StudioState = Pick<NeuroScapePreset, 'masterVolume' | 'sleepTimerMin' | 'fa
   setNatureCorner: (index: NatureCornerIndex, settings: Partial<NatureSoundParams>) => void;
   setBiome: (biome: string) => void;
   setSynthPadParam: <K extends keyof SynthPadParams>(key: K, value: SynthPadParams[K]) => void;
+  setBilateralParam: <K extends keyof BilateralParams>(key: K, value: BilateralParams[K]) => void;
   loadPreset: (preset: NeuroScapePreset) => void;
 };
 
@@ -40,6 +41,7 @@ function presetState(preset: NeuroScapePreset) {
     activePresetDescription: preset.description, activePresetCategory: preset.category,
     sleepTimerMin: preset.sleepTimerMin, sleepTimerRemainingSec: preset.sleepTimerMin === null ? null : preset.sleepTimerMin * 60,
     fadeOutSec: preset.fadeOutSec, brainwave: preset.brainwave, nature: preset.nature, synthPad: preset.synthPad,
+    bilateral: preset.bilateral ?? defaultBilateral,
     timeline: preset.timeline ?? [], sessionElapsedSec: 0, actualBeatHz: preset.brainwave.beatHz,
   };
 }
@@ -69,5 +71,6 @@ export const useAudioStore = create<StudioState>()(subscribeWithSelector((set) =
   }),
   setBiome: (biome) => set((state) => ({ nature: { ...state.nature, biome } })),
   setSynthPadParam: (key, value) => set((state) => ({ synthPad: { ...state.synthPad, [key]: value } })),
+  setBilateralParam: (key, value) => set((state) => ({ bilateral: { ...state.bilateral, [key]: value } })),
   loadPreset: (preset) => set(presetState(preset)),
 })));

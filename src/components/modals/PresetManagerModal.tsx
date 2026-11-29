@@ -1,4 +1,4 @@
-import { Download, Search, Trash2, Upload } from 'lucide-react';
+import { Activity, Bookmark, Check, Download, Headphones, Leaf, Moon, ScanLine, Search, Sparkles, Trash2, Upload, Wind } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { noteName } from '../../audio/utils/musicTheory';
 import { natureWeights } from '../../audio/natureBlend';
@@ -7,12 +7,18 @@ import { isDesktop } from '../../platform/platformBridge';
 import { biomeNames, factoryPresetGroups, presetCategories } from '../../store/factoryPresets';
 import { deletePreset, listPresets, parsePreset, savePreset, snapshotPreset } from '../../store/presets';
 import { useAudioStore } from '../../store/useAudioStore';
-import type { NeuroScapePreset, PresetCategory } from '../../types/audio';
+import { bilateralPatterns, type Channel, type NeuroScapePreset, type PresetCategory } from '../../types/audio';
+import { channels } from '../channels/ChannelPanel';
 import { Modal } from './Modal';
 
 function searchText(value: string) {
   return value.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
+
+const categoryIcons = {
+  bilateral: Headphones, meditation: Wind, focus: ScanLine, sleep: Moon, lucid: Sparkles,
+  psychedelic: Sparkles, pure: Activity, soundscape: Leaf, custom: Bookmark,
+};
 
 function presetSound(preset: NeuroScapePreset) {
   const { beatHz, mode } = preset.brainwave;
@@ -30,6 +36,7 @@ function presetSound(preset: NeuroScapePreset) {
     preset.brainwave.enabled && (mode + ' · ' + beat + ' Hz'),
     preset.nature.enabled && biome,
     preset.synthPad.enabled && (noteName(preset.synthPad.rootNote) + ' ' + pad),
+    preset.bilateral?.enabled && (bilateralPatterns[preset.bilateral.pattern].label + ' · ' + preset.bilateral.bpm + ' BPM'),
   ].filter(Boolean).join(' / ');
 }
 
@@ -37,6 +44,8 @@ export function PresetManagerModal({ onClose, onChange }: { onClose: () => void;
   const [name, setName] = useState('');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<PresetCategory | 'all'>('all');
+  const [engines, setEngines] = useState<Channel[]>([]);
+  const [exact, setExact] = useState(false);
   const [items, setItems] = useState<NeuroScapePreset[]>([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -46,15 +55,21 @@ export function PresetManagerModal({ onClose, onChange }: { onClose: () => void;
   useEffect(() => { void listPresets().then(setItems).catch(() => setMessage('Preset storage is unavailable.')); }, []);
 
   const terms = searchText(query).split(' ').filter(Boolean);
-  const groups = [...factoryPresetGroups, { label: presetCategories.custom, presets: items }]
-    .map(({ label, presets }) => ({
-      label,
+  const groups = [...factoryPresetGroups, { category: 'custom' as const, label: presetCategories.custom, presets: items }]
+    .map(({ category: group, label, presets }) => ({
+      group, label,
       presets: presets.filter((preset) => {
-        if (category !== 'all' && label !== presetCategories[category]) return false;
-        const text = searchText([preset.name, preset.description, label, presetSound(preset)].join(' '));
+        if (category !== 'all' && group !== category) return false;
+        const enabled = channels.filter(({ id }) => preset[id]?.enabled);
+        if (!engines.every((engine) => preset[engine]?.enabled) || (exact && engines.length > 0 && enabled.length !== engines.length)) return false;
+        const enginesText = enabled.map(({ name, sub }) => name + ' ' + sub).join(' ');
+        const text = searchText([preset.name, preset.description, label, enginesText, presetSound(preset)].join(' '));
         return terms.every((term) => text.includes(term));
       }),
     })).filter(({ presets }) => presets.length > 0);
+  const count = groups.reduce((total, { presets }) => total + presets.length, 0);
+  const filtered = Boolean(query.trim()) || category !== 'all' || engines.length > 0;
+  const resetEngines = () => { setEngines([]); setExact(false); };
 
   async function run(operation: () => Promise<void>) {
     setBusy(true);
@@ -70,6 +85,7 @@ export function PresetManagerModal({ onClose, onChange }: { onClose: () => void;
     setItems(await listPresets());
     setCategory('custom');
     setQuery('');
+    resetEngines();
     onChange();
     setMessage('Saved ' + preset.name + '.');
   }
@@ -81,10 +97,10 @@ export function PresetManagerModal({ onClose, onChange }: { onClose: () => void;
     await store({ ...preset, id: 'preset-' + crypto.randomUUID(), category: 'custom' });
   }
 
-  return <Modal label="Preset library" onClose={onClose}>
+  return <Modal label="Preset library" className="preset-dialog" onClose={onClose}>
     <div className="preset-filters">
       <label className="field"><span><Search size={14} aria-hidden /> Search presets</span>
-        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, sound, or state" />
+        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name or sound" />
       </label>
       <label className="field"><span>Category</span>
         <select value={category} onChange={(event) => setCategory(event.target.value as PresetCategory | 'all')}>
@@ -92,6 +108,69 @@ export function PresetManagerModal({ onClose, onChange }: { onClose: () => void;
           {Object.entries(presetCategories).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
       </label>
+    </div>
+    <fieldset className="preset-engine-filter">
+      <legend>Engines</legend>
+      <div className="engine-filter-choices">
+        {channels.map(({ id, name, Icon }) => <button key={id} type="button" className={`engine-chip ${id}`}
+          aria-pressed={engines.includes(id)} onClick={() => {
+            const selected = engines.includes(id) ? engines.filter((engine) => engine !== id) : [...engines, id];
+            setEngines(selected);
+            if (!selected.length) setExact(false);
+          }}>
+          <Icon size={15} aria-hidden />{name}
+        </button>)}
+      </div>
+      <label className="preset-exact"><input type="checkbox" checked={exact && engines.length > 0} disabled={!engines.length}
+        onChange={(event) => setExact(event.currentTarget.checked)} /> Only selected engines</label>
+    </fieldset>
+    <div className="preset-results-heading">
+      <p role="status">{count} {count === 1 ? 'preset' : 'presets'}</p>
+      {filtered && <button className="axis-button" type="button" onClick={() => {
+        setQuery(''); setCategory('all'); resetEngines();
+      }}>Clear filters</button>}
+    </div>
+    <div className="preset-catalog" aria-label="Preset results" tabIndex={0}>
+      {!count && <p className="hint preset-empty">{category === 'custom' && !query.trim() && !engines.length
+        ? 'Your saved mixes appear here.' : 'No presets match these filters.'}</p>}
+      {groups.map(({ group, label, presets }) => {
+        const Icon = categoryIcons[group];
+        return <section className="preset-group" data-category={group} key={group} aria-label={label}>
+          {category === 'all' && <h3>{label}</h3>}
+          <ul className="preset-grid">
+            {presets.map((preset) => {
+              const active = activeId === preset.id;
+              const enabled = channels.filter(({ id }) => preset[id]?.enabled);
+              return <li key={preset.id} className="preset-card">
+                <button className="preset-load" type="button" aria-pressed={active}
+                  onClick={() => { useAudioStore.getState().loadPreset(preset); onClose(); }}>
+                  <span className="preset-card-mark"><Icon size={21} aria-hidden /></span>
+                  {active && <Check className="preset-active" size={16} aria-hidden />}
+                  <strong>{preset.name}</strong>
+                  {preset.description && <span className="preset-description">{preset.description}</span>}
+                  <small>{presetSound(preset) || 'All engines off'}</small>
+                  <span className="preset-card-engines">
+                    {enabled.map(({ id, name, Icon: EngineIcon }) =>
+                      <span key={id} className={`preset-engine-mark ${id}`} title={name}>
+                        <EngineIcon size={15} role="img" aria-label={name} />
+                      </span>)}
+                  </span>
+                </button>
+                {group === 'custom' && (pendingDelete === preset.id ? <div className="preset-delete">
+                  <button className="secondary-button" type="button" onClick={() => setPendingDelete(undefined)}>Cancel</button>
+                  <button className="secondary-button" type="button" disabled={busy} onClick={() => void run(async () => {
+                    await deletePreset(preset.id);
+                    setPendingDelete(undefined);
+                    setItems(await listPresets());
+                    onChange();
+                  })}>Delete</button>
+                </div> : <button className="icon-button preset-trash" type="button" aria-label={'Delete ' + preset.name}
+                  onClick={() => setPendingDelete(preset.id)}><Trash2 size={15} /></button>)}
+              </li>;
+            })}
+          </ul>
+        </section>;
+      })}
     </div>
     <details className="preset-research">
       <summary>Research and listening notes</summary>
@@ -106,31 +185,6 @@ export function PresetManagerModal({ onClose, onChange }: { onClose: () => void;
       </ul>
     </details>
     {(category === 'lucid' || category === 'psychedelic') && <p className="hint preset-theme-note">These themes describe the sound design. Frequencies and timelines are musical choices.</p>}
-    <div className="preset-catalog" aria-label="Preset results">
-      {groups.length === 0 && <p className="hint">{category === 'custom' && !query.trim() ? 'Your saved mixes appear here.' : 'No presets match your search.'}</p>}
-      {groups.map(({ label, presets }) => <section className="preset-group" key={label} aria-label={label}>
-        {category === 'all' && <h3>{label}</h3>}
-        <ul className="preset-list">
-          {presets.map((preset) => <li key={preset.id}>
-            <button className="preset-load" type="button" aria-pressed={activeId === preset.id}
-              onClick={() => { useAudioStore.getState().loadPreset(preset); onClose(); }}>
-              <strong>{preset.name}</strong>
-              {preset.description && <span>{preset.description}</span>}
-              <small>{presetSound(preset) || 'All channels off'}</small>
-            </button>
-            {preset.category === 'custom' && (pendingDelete === preset.id ? <div className="preset-delete">
-              <button className="secondary-button" type="button" onClick={() => setPendingDelete(undefined)}>Cancel</button>
-              <button className="secondary-button" type="button" disabled={busy} onClick={() => void run(async () => {
-                await deletePreset(preset.id);
-                setPendingDelete(undefined);
-                setItems(await listPresets());
-                onChange();
-              })}>Delete</button>
-            </div> : <button className="icon-button" type="button" aria-label={'Delete ' + preset.name} onClick={() => setPendingDelete(preset.id)}><Trash2 size={16} /></button>)}
-          </li>)}
-        </ul>
-      </section>)}
-    </div>
     <form className="preset-save" onSubmit={(event) => {
       event.preventDefault();
       if (name.trim()) void run(async () => { await store(snapshotPreset(name.trim())); setName(''); });

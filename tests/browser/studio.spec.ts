@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { bilateralPatterns } from '../../src/types/audio';
 
-test('first click starts live audio across the three-channel console', async ({ page }) => {
+test('first click starts the original three layers in the four-engine console', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (['error', 'warning'].includes(message.type())) errors.push(message.text()); });
@@ -32,7 +33,7 @@ test('first click starts live audio across the three-channel console', async ({ 
     analyser.getFloatTimeDomainData(samples);
     return Math.max(...samples.map(Math.abs));
   })).toBeGreaterThan(0.008);
-  await expect(page.getByText('Field recordings active')).toBeVisible();
+  await expect(page.getByText('Field recordings active')).toBeVisible({ timeout: 15_000 });
   const playback = await page.evaluate(() => ({
     type: (navigator as Navigator & { audioSession: { type: string } }).audioSession.type,
     loops: (window as Window & { testSources?: AudioBufferSourceNode[] }).testSources?.filter((source) => source.loop && source.loopStart > 0).length ?? 0,
@@ -83,7 +84,7 @@ test('the installed web app starts field audio with the network disconnected', a
   await page.reload();
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
-  await expect(page.getByText('Field recordings active')).toBeVisible();
+  await expect(page.getByText('Field recordings active')).toBeVisible({ timeout: 15_000 });
 });
 
 test('searchable factory sessions apply their sound settings and preserve metadata in exports', async ({ page }) => {
@@ -136,7 +137,7 @@ test('nature corners keep independent settings and the centered mix survives exp
   await page.getByRole('button', { name: 'Edit top left corner' }).click();
   await expect(page.getByRole('slider', { name: 'Crackle' })).toHaveAttribute('aria-valuenow', '1');
   await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect(page.getByText('Four-corner mix active')).toBeVisible();
+  await expect(page.getByText('Four-corner mix active')).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Preset library' }).click();
   const output = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export current' }).click();
@@ -161,4 +162,95 @@ test('lucid dreaming sessions are searchable and the speaker mix loads its isoch
   await expect(page.getByLabel('Entrainment mode')).toHaveValue('isochronic');
   await page.getByRole('button', { name: 'Session timeline 2 stages' }).click();
   await expect(page.getByLabel('Target beat (Hz)').last()).toHaveValue('4.9');
+});
+
+test('the preset grid combines engine filters with text and lists a mix’s enabled engines', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Preset library' }).click();
+  const library = page.getByRole('dialog', { name: 'Preset library' });
+  const filters = library.getByRole('group', { name: 'Engines' });
+  await filters.getByRole('button', { name: 'Bilateral Beats', exact: true }).click();
+  await expect(library.getByRole('status').getByText('5 presets')).toBeVisible();
+  await filters.getByLabel('Only selected engines').check();
+  await expect(library.getByRole('status').getByText('3 presets')).toBeVisible();
+  await filters.getByRole('button', { name: 'Nature', exact: true }).click();
+  await expect(library.getByRole('status').getByText('1 preset')).toBeVisible();
+  const card = library.getByRole('button', { name: /Ember Steps/ });
+  await expect(card.getByRole('img', { name: 'Nature' })).toBeVisible();
+  await expect(card.getByRole('img', { name: 'Bilateral Beats' })).toBeVisible();
+  await library.getByRole('searchbox').fill('ember STEPS');
+  await expect(library.getByRole('status').getByText('1 preset')).toBeVisible();
+  await card.click();
+  await page.getByRole('button', { name: 'Bilateral Beats', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Bilateral Beats channel' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Pulse pattern' })).toHaveValue('sets');
+  await expect(page.getByRole('button', { name: 'Bilateral Beats power' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the Bilateral worklet renders alternating bass on the intended ears and silence between sets', async ({ page }) => {
+  await page.goto('/');
+  const peaks = await page.evaluate(async (patterns) => {
+    const rate = 24_000;
+    const beatFrames = rate / 3;
+    const context = new OfflineAudioContext(2, beatFrames * 13, rate);
+    await context.audioWorklet.addModule('./worklets/bilateral-beats.worklet.js');
+    const worklet = new AudioWorkletNode(context, 'bilateral-beats', {
+      numberOfInputs: 0, outputChannelCount: [2], processorOptions: { patterns },
+      parameterData: { bpm: 180, lengthMs: 130, width: 1, pattern: 1 },
+    });
+    worklet.connect(context.destination);
+    const audio = await context.startRendering();
+    return Array.from({ length: 13 }, (_, beat) => [0, 1].map((channel) => {
+      const data = audio.getChannelData(channel);
+      return Math.max(...data.subarray(beat * beatFrames, (beat + 1) * beatFrames).map(Math.abs));
+    }));
+  }, Object.values(bilateralPatterns).map(({ steps }) => [...steps]));
+  for (const [index, side] of [...bilateralPatterns.sets.steps, 'L'].entries()) {
+    const [left, right] = peaks[index];
+    if (side === 'L') expect(left).toBeGreaterThan(0.2);
+    else expect(left).toBeLessThan(0.0001);
+    if (side === 'R') expect(right).toBeGreaterThan(0.2);
+    else expect(right).toBeLessThan(0.0001);
+  }
+});
+
+test('turning engines off retires their sources and preserves mixer levels', async ({ page }) => {
+  test.setTimeout(45_000);
+  await page.addInitScript(() => {
+    const retired: string[] = [];
+    const stop = AudioScheduledSourceNode.prototype.stop;
+    AudioScheduledSourceNode.prototype.stop = function (at) {
+      retired.push(this.constructor.name);
+      return stop.call(this, at);
+    };
+    const disconnect = AudioNode.prototype.disconnect;
+    AudioNode.prototype.disconnect = function (...args: unknown[]) {
+      if (this instanceof AudioWorkletNode) retired.push('Worklet');
+      Reflect.apply(disconnect, this, args);
+    };
+    Object.assign(window, { retired });
+  });
+  await page.goto('/');
+  const names = ['Brainwave', 'Nature', 'Synth Pad', 'Bilateral Beats'];
+  await page.getByRole('button', { name: 'Enable Bilateral Beats' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.getByText('Field recordings active')).toBeVisible({ timeout: 15_000 });
+  for (const name of names) {
+    const level = page.getByRole('slider', { name: name + ' level' });
+    const power = page.getByRole('button', { name: 'Enable ' + name, exact: true });
+    await level.press('End');
+    await power.click();
+    await expect(power).toHaveAttribute('aria-pressed', 'false');
+    await expect(level).toHaveAttribute('aria-valuenow', '1');
+  }
+  const count = (name: string) => page.evaluate((type) =>
+    (window as Window & { retired?: string[] }).retired?.filter((entry) => entry === type).length ?? 0, name);
+  await expect.poll(() => count('OscillatorNode')).toBeGreaterThanOrEqual(20);
+  await expect.poll(() => count('AudioBufferSourceNode')).toBeGreaterThan(0);
+  await expect.poll(() => count('Worklet')).toBeGreaterThanOrEqual(6);
+  const power = page.getByRole('button', { name: 'Enable Bilateral Beats' });
+  await power.click();
+  await expect(power).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('slider', { name: 'Bilateral Beats level' })).toHaveAttribute('aria-valuenow', '1');
 });

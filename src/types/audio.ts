@@ -27,7 +27,7 @@ export type ScaleId =
 
 export type PadWaveform = 'sine' | 'triangle' | 'warm_saw' | 'glass_pad';
 
-export type PresetCategory = 'sleep' | 'meditation' | 'focus' | 'lucid' | 'psychedelic' | 'pure' | 'soundscape' | 'custom';
+export type PresetCategory = 'sleep' | 'meditation' | 'focus' | 'lucid' | 'psychedelic' | 'pure' | 'soundscape' | 'bilateral' | 'custom';
 
 export interface BrainwaveParams {
   enabled: boolean;
@@ -95,6 +95,30 @@ export interface SessionStage {
   targetCarrierHz: number;
 }
 
+export const bilateralPatterns = {
+  alternate: { label: 'Alternate', steps: ['L', 'R', 'L', 'R'] },
+  sets: { label: 'Alternating sets', steps: ['L', 'R', 'L', 'R', 'L', 'R', 'L', 'R', '–', '–', '–', '–'] },
+  pairs: { label: 'Pairs', steps: ['L', 'L', 'R', 'R'] },
+  spaced: { label: 'Spaced', steps: ['L', '–', 'R', '–'] },
+} as const;
+
+export interface BilateralParams {
+  enabled: boolean;
+  volume: number;
+  bpm: number;
+  pitchHz: number;
+  lengthMs: number;
+  kick: number;
+  width: number;
+  pattern: keyof typeof bilateralPatterns;
+}
+
+export const defaultBilateral: BilateralParams = {
+  enabled: false, volume: 0.42, bpm: 68, pitchHz: 68, lengthMs: 180, kick: 0.32, width: 1, pattern: 'alternate',
+};
+
+export type Channel = 'brainwave' | 'nature' | 'synthPad' | 'bilateral';
+
 export interface NeuroScapePreset {
   id: string;
   name: string;
@@ -107,6 +131,7 @@ export interface NeuroScapePreset {
   brainwave: BrainwaveParams;
   nature: NatureParams;
   synthPad: SynthPadParams;
+  bilateral?: BilateralParams;
   timeline?: SessionStage[];
 }
 

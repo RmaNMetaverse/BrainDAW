@@ -65,11 +65,11 @@ export class BioAcousticScheduler {
     }
   }
 
-  stop() {
+  stop(end = this.context.currentTime + 1) {
     const now = this.context.currentTime;
     for (const [source, { envelope, at }] of this.active) {
       smoothParam(envelope.gain, 0, now, 0.16);
-      source.stop(at > now ? now : now + 1);
+      source.stop(at > now ? now : end);
     }
   }
 

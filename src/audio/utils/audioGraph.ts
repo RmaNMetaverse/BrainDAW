@@ -1,3 +1,27 @@
+import { smoothParam } from './smoothing';
+
+export function fadeOut(context: AudioContext, output: GainNode) {
+  const now = context.currentTime;
+  smoothParam(output.gain, 0, now, 0.018);
+  return now + (context.state === 'running' ? 0.19 : 0);
+}
+
+export function afterAudioTime(context: AudioContext, at: number, cleanup: () => void) {
+  if (context.state !== 'running' || at <= context.currentTime) {
+    cleanup();
+    return;
+  }
+  const marker = context.createConstantSource();
+  marker.onended = cleanup;
+  marker.start();
+  marker.stop(at);
+}
+
+export function retireWorklet(node: AudioWorkletNode, at: number) {
+  node.parameters.get('retire')?.setValueAtTime(1, at);
+  node.port.close();
+}
+
 export function gain(context: BaseAudioContext, value: number) {
   const node = context.createGain();
   node.gain.setValueAtTime(value, context.currentTime);

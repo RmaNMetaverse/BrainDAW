@@ -1,12 +1,14 @@
 import type { BrainwaveParams, SessionStage } from '../types/audio';
-import { gain, lowpass, oscillator } from './utils/audioGraph';
-import { clamp, lerp, smoothParam } from './utils/smoothing';
+import { afterAudioTime, fadeOut, gain, lowpass, oscillator } from './utils/audioGraph';
+import { lerp, smoothParam } from './utils/smoothing';
 
 export function splitFrequencies(carrier: number, beat: number): [number, number] {
   return [carrier - beat / 2, carrier + beat / 2];
 }
 
-export class BrainwaveEngine {
+type Frequencies = Pick<BrainwaveParams, 'carrierHz' | 'beatHz'>;
+
+class BrainwaveVoice {
   readonly output;
   private readonly left;
   private readonly right;
@@ -22,10 +24,7 @@ export class BrainwaveEngine {
   private readonly swellDepth;
   private readonly driftAmount;
   private readonly pulseDrift;
-  private previous?: BrainwaveParams;
-  private stages: SessionStage[] = [];
-  private startTime = 0;
-  private initial = { carrierHz: 144, beatHz: 6 };
+  private readonly drift;
 
   constructor(private readonly context: AudioContext) {
     this.output = gain(context, 0);
@@ -58,7 +57,7 @@ export class BrainwaveEngine {
     this.breathing.connect(this.swellDepth).connect(swell.gain);
     this.modulation.connect(swell).connect(this.filter).connect(this.output);
 
-    const drift = oscillator(context, 0.016);
+    const drift = this.drift = oscillator(context, 0.016);
     this.driftAmount = [gain(context, 0), gain(context, 0)];
     drift.connect(this.driftAmount[0]).connect(this.left.frequency);
     drift.connect(this.driftAmount[1]).connect(this.right.frequency);
@@ -68,7 +67,7 @@ export class BrainwaveEngine {
 
   update(params: BrainwaveParams) {
     const now = this.context.currentTime;
-    smoothParam(this.output.gain, params.enabled ? params.volume * 0.32 : 0, now);
+    smoothParam(this.output.gain, params.volume * 0.32, now);
     smoothParam(this.split.gain, Number(params.mode === 'binaural' || params.mode === 'hybrid'), now);
     smoothParam(this.mono.gain, Number(params.mode === 'monaural'), now);
     smoothParam(this.iso.gain, Number(params.mode === 'isochronic'), now);
@@ -82,47 +81,92 @@ export class BrainwaveEngine {
     smoothParam(this.driftAmount[0].gain, -drift / 2, now);
     smoothParam(this.driftAmount[1].gain, drift / 2, now);
     smoothParam(this.pulseDrift.gain, drift, now);
-
-    if (this.previous?.beatHz !== params.beatHz || this.previous?.carrierHz !== params.carrierHz) {
-      this.previous = params;
-      this.setTimeline(this.stages);
-    }
   }
 
-  private frequencies(carrier: number, beat: number) {
-    const [left, right] = splitFrequencies(carrier, beat);
-    return [left, right, carrier, beat];
-  }
-
-  setTimeline(stages: SessionStage[]) {
-    this.stages = stages;
+  setTimeline(stages: SessionStage[], initial: Frequencies, start: number) {
     const now = this.context.currentTime;
-    this.startTime = now;
-    if (this.previous) this.initial = this.previous;
     const parameters = [this.left.frequency, this.right.frequency, this.carrier.frequency, this.pulse.frequency];
-    const start = this.frequencies(this.initial.carrierHz, this.initial.beatHz);
-    parameters.forEach((param, index) => smoothParam(param, start[index], now));
+    const values = ({ carrierHz, beatHz }: Frequencies) => [...splitFrequencies(carrierHz, beatHz), carrierHz, beatHz];
+    const atStart = values(timelinePosition(stages, initial, now - start));
+    parameters.forEach((param, index) => smoothParam(param, atStart[index], now, 0.018));
     if (!stages.length) return;
-    let end = now + 0.2;
-    parameters.forEach((param, index) => param.setValueAtTime(start[index], end));
+    let end = start;
+    const anchor = Math.max(start, now + 0.012);
+    const atAnchor = values(timelinePosition(stages, initial, anchor - start));
+    parameters.forEach((param, index) => param.setValueAtTime(atAnchor[index], anchor));
     for (const stage of stages) {
       end += stage.durationSec;
-      const targets = this.frequencies(stage.targetCarrierHz, stage.targetBeatHz);
+      if (end <= anchor) continue;
+      const targets = values({ carrierHz: stage.targetCarrierHz, beatHz: stage.targetBeatHz });
       parameters.forEach((param, index) => param.linearRampToValueAtTime(targets[index], end));
     }
   }
 
-  progress() {
-    const elapsed = Math.max(0, this.context.currentTime - this.startTime - 0.2);
-    let remaining = elapsed;
-    let beat = this.initial.beatHz;
-    for (const stage of this.stages) {
-      if (remaining < stage.durationSec) {
-        return { elapsed: Math.floor(elapsed), beat: lerp(beat, stage.targetBeatHz, clamp(remaining / stage.durationSec)) };
-      }
-      remaining -= stage.durationSec;
-      beat = stage.targetBeatHz;
+  dispose() {
+    const end = fadeOut(this.context, this.output);
+    const sources = [this.left, this.right, this.carrier, this.pulse, this.breathing, this.drift];
+    for (const source of sources) source.stop(end);
+    afterAudioTime(this.context, end, () => {
+      for (const source of sources) source.disconnect();
+      this.output.disconnect();
+    });
+  }
+}
+
+function timelinePosition(stages: SessionStage[], initial: Frequencies, seconds: number) {
+  const elapsed = Math.max(0, seconds);
+  let remaining = elapsed;
+  let { beatHz, carrierHz } = initial;
+  for (const stage of stages) {
+    if (remaining < stage.durationSec) {
+      const progress = remaining / stage.durationSec;
+      return { elapsed: Math.floor(elapsed), beatHz: lerp(beatHz, stage.targetBeatHz, progress),
+        carrierHz: lerp(carrierHz, stage.targetCarrierHz, progress) };
     }
-    return { elapsed: this.stages.length ? Math.floor(elapsed - remaining) : 0, beat };
+    remaining -= stage.durationSec;
+    beatHz = stage.targetBeatHz;
+    carrierHz = stage.targetCarrierHz;
+  }
+  return { elapsed: Math.floor(elapsed - remaining), beatHz, carrierHz };
+}
+
+export class BrainwaveEngine {
+  readonly output;
+  private voice?: BrainwaveVoice;
+  private params?: BrainwaveParams;
+  private stages: SessionStage[] = [];
+  private start = 0;
+
+  constructor(private readonly context: AudioContext) {
+    this.output = gain(context, 1);
+  }
+
+  update(params: BrainwaveParams) {
+    const changed = params.beatHz !== this.params?.beatHz || params.carrierHz !== this.params?.carrierHz;
+    this.params = params;
+    if (changed) this.start = this.context.currentTime + 0.2;
+    if (!params.enabled) {
+      this.voice?.dispose();
+      this.voice = undefined;
+      return;
+    }
+    if (!this.voice) {
+      this.voice = new BrainwaveVoice(this.context);
+      this.voice.output.connect(this.output);
+      this.voice.setTimeline(this.stages, params, this.start);
+    } else if (changed) this.voice.setTimeline(this.stages, params, this.start);
+    this.voice.update(params);
+  }
+
+  setTimeline(stages: SessionStage[]) {
+    this.stages = stages;
+    this.start = this.context.currentTime + 0.2;
+    if (this.params) this.voice?.setTimeline(stages, this.params, this.start);
+  }
+
+  progress() {
+    const { elapsed, beatHz } = timelinePosition(this.stages, this.params ?? { beatHz: 6, carrierHz: 144 },
+      this.context.currentTime - this.start);
+    return { elapsed, beat: beatHz };
   }
 }

@@ -1,6 +1,6 @@
 class NatureNoise extends AudioWorkletProcessor {
   static get parameterDescriptors() {
-    return ['rain', 'wind', 'thunder', 'distance', 'water', 'insects', 'wildlife', 'width', 'character', 'fire', 'fireCrackle', 'fireWarmth'].map((name) => ({
+    return ['rain', 'wind', 'thunder', 'distance', 'water', 'insects', 'wildlife', 'width', 'character', 'fire', 'fireCrackle', 'fireWarmth', 'retire'].map((name) => ({
       name, defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate',
     }));
   }
@@ -18,6 +18,7 @@ class NatureNoise extends AudioWorkletProcessor {
   }
 
   process(_inputs, outputs, params) {
+    if (params.retire[0] >= 1) return false;
     const [left, right] = outputs[0];
     if (!left || !right) return true;
     const rain = params.rain[0], wind = params.wind[0], water = params.water[0];

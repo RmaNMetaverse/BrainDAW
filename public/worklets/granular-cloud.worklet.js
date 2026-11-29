@@ -1,6 +1,6 @@
 class GranularCloud extends AudioWorkletProcessor {
   static get parameterDescriptors() {
-    return [{ name: 'depth', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' }];
+    return ['depth', 'retire'].map(name => ({ name, defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' }));
   }
 
   constructor() {
@@ -32,6 +32,7 @@ class GranularCloud extends AudioWorkletProcessor {
   }
 
   process(_inputs, outputs, params) {
+    if (params.retire[0] >= 1) return false;
     const [left, right] = outputs[0];
     const first = this.buffer[0], second = this.buffer[1] ?? first;
     if (!first || !left || !right) return true;

@@ -1,7 +1,9 @@
 import { useAudioStore } from '../store/useAudioStore';
+import type { BilateralParams, SynthPadParams } from '../types/audio';
 import { PlaybackOutput, preferMixableBrowserAudio, prepareMobilePlayback } from '../platform/nativeAudio';
 import { detectPlatform } from '../platform/platformBridge';
 import { BrainwaveEngine } from './BrainwaveEngine';
+import { BilateralEngine } from './BilateralEngine';
 import { NatureEngine } from './NatureEngine';
 import { SynthPadEngine } from './SynthPadEngine';
 import { gain } from './utils/audioGraph';
@@ -29,6 +31,7 @@ class AudioEngineManager {
   private brainwave?: BrainwaveEngine;
   private nature?: NatureEngine;
   private pad?: SynthPadEngine;
+  private bilateral?: BilateralEngine;
   private sleepDeadline: number | null = null;
   private initialized = false;
   private timer?: ReturnType<typeof setInterval>;
@@ -43,7 +46,7 @@ class AudioEngineManager {
     this.context = context;
     try {
       await context.resume();
-      await Promise.all(['noise-generator', 'granular-cloud', 'shimmer-reverb', 'playback-clock'].map((name) => loadWorklet(context, name)));
+      await Promise.all(['noise-generator', 'granular-cloud', 'shimmer-reverb', 'playback-clock', 'bilateral-beats'].map((name) => loadWorklet(context, name)));
       this.master = gain(context, 0);
       this.sleepGain = gain(context, 1);
       this.meter = context.createAnalyser();
@@ -63,10 +66,8 @@ class AudioEngineManager {
           useAudioStore.setState({ biomeLoadingState, usingProceduralFallback });
         }
       });
-      this.pad = new SynthPadEngine(context);
       this.brainwave.output.connect(this.master);
       this.nature.output.connect(this.master);
-      this.pad.output.connect(this.master);
       const clock = new AudioWorkletNode(context, 'playback-clock', { numberOfInputs: 0 });
       clock.port.onmessage = () => {
         try {
@@ -82,11 +83,14 @@ class AudioEngineManager {
       this.brainwave.update(state.brainwave);
       this.brainwave.setTimeline(state.timeline);
       this.nature.update(state.nature);
-      this.pad.update(state.synthPad);
+      this.updatePad(state.synthPad, context, this.master);
+      this.updateBilateral(state.bilateral, context, this.master);
       this.resetSleep();
       useAudioStore.subscribe((state) => state.brainwave, (value) => this.brainwave?.update(value));
       useAudioStore.subscribe((state) => state.nature, (value) => this.nature?.update(value));
-      useAudioStore.subscribe((state) => state.synthPad, (value) => this.pad?.update(value));
+      const master = this.master;
+      useAudioStore.subscribe((state) => state.synthPad, (value) => this.updatePad(value, context, master));
+      useAudioStore.subscribe((state) => state.bilateral, (value) => this.updateBilateral(value, context, master));
       useAudioStore.subscribe((state) => state.timeline, (value) => this.brainwave?.setTimeline(value));
       useAudioStore.subscribe((state) => state.masterVolume, () => this.updateMaster());
       useAudioStore.subscribe((state) => state.isMuted, () => this.updateMaster());
@@ -109,6 +113,32 @@ class AudioEngineManager {
       this.context = undefined;
       throw error;
     }
+  }
+
+  private updatePad(params: SynthPadParams, context: AudioContext, master: GainNode) {
+    if (!params.enabled) {
+      this.pad?.dispose();
+      this.pad = undefined;
+      return;
+    }
+    if (!this.pad) {
+      this.pad = new SynthPadEngine(context);
+      this.pad.output.connect(master);
+    }
+    this.pad.update(params);
+  }
+
+  private updateBilateral(params: BilateralParams, context: AudioContext, master: GainNode) {
+    if (!params.enabled) {
+      this.bilateral?.dispose();
+      this.bilateral = undefined;
+      return;
+    }
+    if (!this.bilateral) {
+      this.bilateral = new BilateralEngine(context, params);
+      this.bilateral.output.connect(master);
+    }
+    this.bilateral.update(params);
   }
 
   private updateMaster() {

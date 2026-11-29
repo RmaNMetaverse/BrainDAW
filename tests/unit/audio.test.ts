@@ -37,6 +37,15 @@ test('legacy nature picks retain their sound and blend imports validate all four
   }
 });
 
+test('legacy presets leave Bilateral Beats off, and malformed new settings are rejected', () => {
+  const { bilateral: _unused, ...legacy } = factoryPresets[0];
+  expect(parsePreset(legacy).bilateral).toMatchObject({ enabled: false, pattern: 'alternate' });
+  const preset = factoryPresets.find(({ id }) => id === 'bilateral-quiet-intervals')!;
+  const invalid = { ...preset, bilateral: { ...preset.bilateral, bpm: 0 } };
+  expect(() => parsePreset(invalid)).toThrow(/valid BrainDAW preset/);
+  expect(() => parsePreset({ ...preset, bilateral: { ...preset.bilateral, pattern: 'unknown' } })).toThrow(/valid BrainDAW preset/);
+});
+
 test('binaural tones preserve the requested center and separation', () => {
   expect(splitFrequencies(144, 6)).toEqual([141, 147]);
   expect(splitFrequencies(110, 0.5)).toEqual([109.75, 110.25]);

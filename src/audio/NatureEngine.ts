@@ -3,7 +3,7 @@ import { database } from '../store/database';
 import { BioAcousticScheduler } from './BioAcousticScheduler';
 import { BiomePackLoader, type DecodedBiome } from './BiomePackLoader';
 import { SeamlessLooper } from './SeamlessLooper';
-import { gain, impulse, lowpass, oscillator } from './utils/audioGraph';
+import { afterAudioTime, fadeOut, gain, impulse, lowpass, oscillator, retireWorklet } from './utils/audioGraph';
 import { clamp, equalPowerCrossfade, smoothParam } from './utils/smoothing';
 import { legacyNatureCorner, natureCornerIndexes, natureWeights, type NatureCornerIndex } from './natureBlend';
 
@@ -17,7 +17,7 @@ type Scene = {
   windMod: GainNode;
   width: GainNode[];
   samples: DecodedBiome;
-  stop: (now: number, immediate: boolean) => void;
+  stop: (end: number) => void;
 };
 
 class NatureVoice {
@@ -106,20 +106,17 @@ class NatureVoice {
       granular.port.postMessage({ type: 'LOAD_BUFFER', channels }, channels.map((channel) => channel.buffer));
     }
     const events = new BioAcousticScheduler(context, samples.oneshots, field, outdoor, shimmer);
-    const stop = (now: number, immediate: boolean) => {
+    const stop = (end: number) => {
+      const now = context.currentTime;
       smoothParam(level.gain, 0, now, 0.26);
-      const end = immediate ? now : now + 1.5;
       for (const { looper } of loops) looper.stop(end);
-      events.stop();
-      windOsc.onended = () => windOsc.disconnect();
+      events.stop(end);
       windOsc.stop(end);
-      const disconnect = () => {
-        granular.port.close();
-        shimmer.port.close();
-        for (const node of [outdoor, granular, shimmer, level, field, merger, splitter, wind, windMod, ...width]) node.disconnect();
-      };
-      if (immediate) disconnect();
-      else setTimeout(disconnect, 1750);
+      retireWorklet(granular, end);
+      retireWorklet(shimmer, end);
+      afterAudioTime(context, end, () => {
+        for (const node of [outdoor, granular, shimmer, level, field, merger, splitter, wind, windMod, windOsc, ...width]) node.disconnect();
+      });
     };
     smoothParam(level.gain, 1, context.currentTime, 0.26);
     return { level, loops, events, outdoor, granular, shimmer, windMod, width, samples, stop };
@@ -130,7 +127,7 @@ class NatureVoice {
     const request = new AbortController();
     this.request = request;
     if (this.scene) {
-      this.scene.stop(this.context.currentTime, this.context.state !== 'running');
+      this.scene.stop(this.context.currentTime + (this.context.state === 'running' ? 1.5 : 0));
       this.scene = undefined;
       this.apply(0.26);
     }
@@ -168,16 +165,13 @@ class NatureVoice {
 
   dispose() {
     this.request?.abort();
-    const running = this.context.state === 'running';
-    this.scene?.stop(this.context.currentTime, !running);
-    this.setWeight(0);
-    const disconnect = () => {
-      this.fallback.port.close();
-      this.fallbackShimmer.port.close();
+    const end = fadeOut(this.context, this.output);
+    this.scene?.stop(end);
+    retireWorklet(this.fallback, end);
+    retireWorklet(this.fallbackShimmer, end);
+    afterAudioTime(this.context, end, () => {
       for (const node of [this.fallback, this.fallbackShimmer, this.fallbackSpace, this.output]) node.disconnect();
-    };
-    if (running) setTimeout(disconnect, 350);
-    else disconnect();
+    });
   }
 
   private apply(timeConstant = 0.04) {
@@ -257,17 +251,16 @@ export class NatureEngine {
   static async exportFiles(id: string) { return BiomePackLoader.exportFiles(id); }
 
   update(params: NatureParams) {
-    const volume = params.enabled ? params.volume : 0;
-    if (volume !== this.volume) {
-      smoothParam(this.output.gain, volume, this.context.currentTime);
-      this.volume = volume;
+    if (params.enabled && params.volume !== this.volume) {
+      smoothParam(this.output.gain, params.volume, this.context.currentTime);
+      this.volume = params.volume;
     }
     const { blend } = params;
     const single = legacyNatureCorner(params.biome);
     const weights = blend ? natureWeights(blend.x, blend.y) : undefined;
     for (const index of natureCornerIndexes) {
       let slot = this.slots[index];
-      if (!(blend || index === single) || (!params.enabled && !slot)) {
+      if (!params.enabled || !(blend || index === single)) {
         if (slot) {
           slot.voice.dispose();
           delete this.slots[index];
@@ -285,7 +278,7 @@ export class NatureEngine {
         voice.output.connect(this.output);
         slot = this.slots[index] = { voice, status: '', fallback: true, weight: 0 };
       }
-      const weight = volume > 0 ? (weights?.[index] ?? 1) : 0;
+      const weight = this.volume > 0 ? (weights?.[index] ?? 1) : 0;
       slot.weight = weight;
       slot.voice.setWeight(weight);
       slot.voice.update(blend?.corners[index] ?? params);

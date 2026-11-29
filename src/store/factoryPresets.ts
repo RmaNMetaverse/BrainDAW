@@ -1,7 +1,8 @@
-import type { BrainwaveParams, BrainwavePresetId, NatureParams, NeuroScapePreset, PresetCategory, SessionStage, SynthPadParams } from '../types/audio';
+import { defaultBilateral, type BilateralParams, type BrainwaveParams, type BrainwavePresetId, type NatureParams, type NeuroScapePreset, type PresetCategory, type SessionStage, type SynthPadParams } from '../types/audio';
 import { createNatureBlend, natureSoundForBiome } from '../audio/natureBlend';
 
 export const presetCategories: Record<PresetCategory, string> = {
+  bilateral: 'Bilateral rhythms',
   meditation: 'Meditation',
   focus: 'Focus & creativity',
   sleep: 'Sleep',
@@ -50,13 +51,14 @@ function stage(id: string, label: string, minutes: number, targetBeatHz: number,
 
 function preset(id: string, name: string, category: PresetCategory, options: {
   brainwave?: Partial<BrainwaveParams>; nature?: Partial<NatureParams>; synthPad?: Partial<SynthPadParams>;
+  bilateral?: Partial<BilateralParams>;
   description?: string; timeline?: NeuroScapePreset['timeline']; sleepTimerMin?: number; fadeOutSec?: number;
 } = {}): NeuroScapePreset {
   return {
     id, name, category, description: options.description, createdAt: '2025-01-01T00:00:00.000Z', masterVolume: 0.72,
     sleepTimerMin: options.sleepTimerMin ?? null, fadeOutSec: options.fadeOutSec ?? 60,
     brainwave: { ...brainwave, ...options.brainwave }, nature: { ...nature, ...options.nature },
-    synthPad: { ...synthPad, ...options.synthPad }, timeline: options.timeline,
+    synthPad: { ...synthPad, ...options.synthPad }, bilateral: { ...defaultBilateral, ...options.bilateral }, timeline: options.timeline,
   };
 }
 
@@ -328,8 +330,35 @@ export const factoryPresets = [
     brainwave: { enabled: false }, nature: { ...natureSoundForBiome('alpine_wind'), windGustiness: 0.42, reverbSpace: 0.28 },
     synthPad: { enabled: false },
   }),
+  preset('bilateral-soft-step', 'Bilateral · Soft Step', 'bilateral', {
+    description: 'A soft bass kick moves left and right at a steady pace.',
+    brainwave: { enabled: false }, nature: { enabled: false }, synthPad: { enabled: false },
+    bilateral: { enabled: true, bpm: 70, pitchHz: 73 },
+  }),
+  preset('bilateral-quiet-intervals', 'Bilateral · Quiet Intervals', 'bilateral', {
+    description: 'Sets of rounded, alternating bass pulses leave space for a quiet pause.',
+    brainwave: { enabled: false }, nature: { enabled: false }, synthPad: { enabled: false },
+    bilateral: { enabled: true, pattern: 'sets', bpm: 84, pitchHz: 82, kick: 0.22, lengthMs: 240 },
+  }),
+  preset('bilateral-paired-steps', 'Bilateral · Paired Steps', 'bilateral', {
+    description: 'Two low kicks on the left answer two on the right.',
+    brainwave: { enabled: false }, nature: { enabled: false }, synthPad: { enabled: false },
+    bilateral: { enabled: true, pattern: 'pairs', bpm: 95, pitchHz: 59, kick: 0.49, lengthMs: 130 },
+  }),
+  preset('bilateral-ember-steps', 'Ember Steps', 'bilateral', {
+    description: 'Soft, alternating kicks carry across a quiet fireside.',
+    brainwave: { enabled: false }, synthPad: { enabled: false },
+    nature: { ...natureSoundForBiome('fireside'), volume: 0.42, fireCrackle: 0.32 },
+    bilateral: { enabled: true, pattern: 'sets', bpm: 65, pitchHz: 63, volume: 0.3 },
+  }),
+  preset('bilateral-tidal-pulse', 'Tidal Pulse', 'bilateral', {
+    description: 'Spaced bass pulses drift through coastal surf and a soft harmonic pad.',
+    brainwave: { enabled: false }, nature: { ...natureSoundForBiome('ocean_coast'), volume: 0.59 },
+    synthPad: { rootNote: 48, waveform: 'sine', volume: 0.25, shimmerAmount: 0.12 },
+    bilateral: { enabled: true, pattern: 'spaced', bpm: 92, pitchHz: 66, lengthMs: 280, volume: 0.35, kick: 0.12 },
+  }),
 ];
 
-export const factoryPresetGroups = Object.entries(presetCategories)
-  .filter(([category]) => category !== 'custom')
-  .map(([category, label]) => ({ label, presets: factoryPresets.filter((preset) => preset.category === category) }));
+export const factoryPresetGroups = (Object.keys(presetCategories) as PresetCategory[])
+  .filter((category) => category !== 'custom')
+  .map((category) => ({ category, label: presetCategories[category], presets: factoryPresets.filter((preset) => preset.category === category) }));

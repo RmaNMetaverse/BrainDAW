@@ -5,6 +5,7 @@ class ShimmerReverb extends AudioWorkletProcessor {
     return [
       { name: 'shimmer', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'decay', defaultValue: 7, minValue: 2, maxValue: 16, automationRate: 'k-rate' },
+      { name: 'retire', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
     ];
   }
 
@@ -30,6 +31,7 @@ class ShimmerReverb extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs, params) {
+    if (params.retire[0] >= 1) return false;
     const input = inputs[0];
     const out = outputs[0];
     if (!out[0] || !out[1]) return true;
