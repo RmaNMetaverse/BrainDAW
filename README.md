@@ -1,5 +1,7 @@
 # BrainDAW
 
+BrainDAW - Best Digital Audio Drug Tool - Free Brainwaves + EMDR Bilateral Beats + Nature Sounds + Pad Synth
+
 https://github.com/user-attachments/assets/6a23992e-97c6-41fa-ad80-879dcd7f5b9c
 
 
