@@ -1,5 +1,6 @@
 import { defaultBilateral, type BilateralParams, type BrainwaveParams, type BrainwavePresetId, type NatureParams, type NeuroScapePreset, type PresetCategory, type SessionStage, type SynthPadParams } from '../types/audio';
 import { createNatureBlend, natureSoundForBiome } from '../audio/natureBlend';
+import { defaultBilateralShape } from '../audio/bilateralShape';
 
 export const presetCategories: Record<PresetCategory, string> = {
   bilateral: 'Bilateral rhythms',
@@ -352,10 +353,12 @@ export const factoryPresets = [
     bilateral: { enabled: true, pattern: 'sets', bpm: 65, pitchHz: 63, volume: 0.3 },
   }),
   preset('bilateral-tidal-pulse', 'Tidal Pulse', 'bilateral', {
-    description: 'Spaced bass pulses drift through coastal surf and a soft harmonic pad.',
+    description: 'Long, spaced bass pulses drift through coastal surf and a soft harmonic pad.',
     brainwave: { enabled: false }, nature: { ...natureSoundForBiome('ocean_coast'), volume: 0.59 },
     synthPad: { rootNote: 48, waveform: 'sine', volume: 0.25, shimmerAmount: 0.12 },
-    bilateral: { enabled: true, pattern: 'spaced', bpm: 92, pitchHz: 66, lengthMs: 280, volume: 0.35, kick: 0.12 },
+    bilateral: { enabled: true, pattern: 'spaced', bpm: 92, pitchHz: 66, lengthMs: 1050, volume: 0.35, kick: 0.12,
+      shape: { ...defaultBilateralShape(1050, 0.12), attackMs: 30, decayMs: 280, sustain: 0.34,
+        releaseMs: 570, waveform: 'rounded', pitchDrop: 2.5, pitchDecayMs: 110, overlap: true } },
   }),
 ];
 

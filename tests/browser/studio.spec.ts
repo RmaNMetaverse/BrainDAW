@@ -215,6 +215,78 @@ test('the Bilateral worklet renders alternating bass on the intended ears and si
   }
 });
 
+test('the Bilateral envelope follows its stages and optionally rings across beats', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(async (patterns) => {
+    async function render(parameterData: Record<string, number>) {
+      const rate = 24_000;
+      const context = new OfflineAudioContext(2, rate, rate);
+      await context.audioWorklet.addModule('./worklets/bilateral-beats.worklet.js');
+      const worklet = new AudioWorkletNode(context, 'bilateral-beats', {
+        numberOfInputs: 0, outputChannelCount: [2], processorOptions: { patterns },
+        parameterData: { lengthMs: 800, pitchHz: 100, pitchDrop: 0, kick: 0, width: 1, attack: 0.25, decay: 0.25,
+          sustain: 0.4, release: 0.25, ...parameterData },
+      });
+      worklet.connect(context.destination);
+      const buffer = await context.startRendering();
+      return (channel: number, start: number, end: number) => {
+        const samples = buffer.getChannelData(channel).subarray(Math.round(start * rate), Math.round(end * rate));
+        return Math.sqrt(samples.reduce((total, sample) => total + sample ** 2, 0) / samples.length);
+      };
+    }
+    const envelope = await render({ bpm: 30 });
+    const strict = await render({ bpm: 180 });
+    const overlap = await render({ bpm: 180, overlap: 1 });
+    return {
+      attack: envelope(0, 0, 0.02), peak: envelope(0, 0.18, 0.2), sustain: envelope(0, 0.46, 0.56),
+      end: envelope(0, 0.79, 0.8), after: envelope(0, 0.81, 0.83),
+      strict: [strict(0, 0.51, 0.57), strict(1, 0.51, 0.57)],
+      overlap: [overlap(0, 0.51, 0.57), overlap(1, 0.51, 0.57)],
+    };
+  }, Object.values(bilateralPatterns).map(({ steps }) => [...steps]));
+  expect(result.attack).toBeLessThan(0.025);
+  expect(result.peak).toBeGreaterThan(0.55);
+  expect(result.sustain).toBeCloseTo(0.4 / Math.sqrt(2), 2);
+  expect(result.end).toBeLessThan(0.002);
+  expect(result.after).toBe(0);
+  expect(result.strict[0]).toBe(0);
+  expect(result.strict[1]).toBeGreaterThan(0.1);
+  expect(result.overlap[0]).toBeGreaterThan(0.1);
+  expect(result.overlap[1]).toBeGreaterThan(0.1);
+});
+
+test('the Bilateral graph is draggable and keyboard edits persist in exported presets', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Session preset' }).selectOption('bilateral-soft-step');
+  await page.getByRole('button', { name: 'Bilateral Beats', exact: true }).click();
+  await page.getByRole('slider', { name: 'Pulse length' }).press('End');
+  await expect(page.getByText(/Fitted to one beat/)).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Let tails overlap' }).check();
+  await expect(page.getByText(/Fitted to one beat/)).toHaveCount(0);
+  const handle = page.getByRole('slider', { name: 'Decay end and sustain' });
+  await handle.scrollIntoViewIfNeeded();
+  const point = (await handle.boundingBox())!;
+  const chart = (await page.locator('.envelope-plot').boundingBox())!;
+  await page.mouse.move(point.x + point.width / 2, point.y + point.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(point.x + point.width / 2, chart.y + chart.height / 4, { steps: 4 });
+  await page.mouse.up();
+  const sustain = page.getByRole('slider', { name: 'Sustain', exact: true });
+  const value = Number(await sustain.getAttribute('aria-valuenow'));
+  expect(value).toBeCloseTo(0.75, 1);
+  await handle.press('ArrowUp');
+  await expect(sustain).toHaveAttribute('aria-valuenow', String(Math.round((value + 0.01) * 100) / 100));
+  await page.getByRole('combobox', { name: 'Body waveform' }).selectOption('triangle');
+  await page.getByRole('button', { name: 'Preset library' }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export current' }).click();
+  const stream = await (await download).createReadStream();
+  const exported = JSON.parse(Buffer.concat(await stream.toArray()).toString());
+  expect(exported.bilateral).toMatchObject({ lengthMs: 2400, shape: { overlap: true, waveform: 'triangle',
+    sustain: Math.round((value + 0.01) * 100) / 100 } });
+});
+
 test('turning engines off retires their sources and preserves mixer levels', async ({ page }) => {
   test.setTimeout(45_000);
   await page.addInitScript(() => {

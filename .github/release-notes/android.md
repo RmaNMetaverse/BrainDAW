@@ -2,7 +2,7 @@
 
 Android requests a larger audio buffer and stops visualizer rendering while the notification shade or another app takes focus. BrainDAW still leaves audio focus with the music app.
 
-Bilateral Beats adds soft left–right bass pulses, EMDR-inspired alternating sets, and five presets. Browse the new preset grid by name, category, or enabled engines. Each engine's power switch stops its audio processing and keeps its level and settings.
+Bilateral Beats now has more output, a 20 ms to 2.4 second pulse range, a draggable ADSR envelope, and drum-synth controls for waveform, pitch sweep, transient, and drive. Long tails can overlap when enabled.
 
 - `BrainDAW-Android.apk` is the signed APK for direct installation. Starting with v0.2.3, GitHub builds use a permanent signing key and support in-place updates.
 - `BrainDAW-Android-unsigned.aab` is the App Bundle for signing with a Google Play upload key.

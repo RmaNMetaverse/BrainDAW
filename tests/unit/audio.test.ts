@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { splitFrequencies } from '../../src/audio/BrainwaveEngine';
+import { effectiveBilateralLength, fitBilateralShape, readBilateralShape } from '../../src/audio/bilateralShape';
 import { sealLoop } from '../../src/audio/SeamlessLooper';
 import { natureCornerPositions, natureWeights, readNatureBlend } from '../../src/audio/natureBlend';
 import { factoryPresets } from '../../src/store/factoryPresets';
@@ -44,6 +45,20 @@ test('legacy presets leave Bilateral Beats off, and malformed new settings are r
   const invalid = { ...preset, bilateral: { ...preset.bilateral, bpm: 0 } };
   expect(() => parsePreset(invalid)).toThrow(/valid BrainDAW preset/);
   expect(() => parsePreset({ ...preset, bilateral: { ...preset.bilateral, pattern: 'unknown' } })).toThrow(/valid BrainDAW preset/);
+});
+
+test('Bilateral envelopes fit shorter pulses and longer shapes survive preset import', () => {
+  const preset = factoryPresets.find(({ id }) => id === 'bilateral-tidal-pulse')!;
+  const params = { ...preset.bilateral!, lengthMs: 2400 };
+  const shape = readBilateralShape(params);
+  expect(parsePreset({ ...preset, bilateral: params }).bilateral).toEqual(params);
+  const short = fitBilateralShape(shape, 20);
+  expect(short.attackMs + short.decayMs + short.releaseMs).toBeCloseTo(20);
+  expect(short.attackMs).toBeGreaterThanOrEqual(2);
+  expect(short.releaseMs).toBeGreaterThanOrEqual(4);
+  expect(effectiveBilateralLength(2400, 120, false)).toBe(500);
+  expect(effectiveBilateralLength(2400, 120, true)).toBe(2400);
+  expect(() => parsePreset({ ...preset, bilateral: { ...params, shape: { ...shape, drive: 1.2 } } })).toThrow();
 });
 
 test('binaural tones preserve the requested center and separation', () => {

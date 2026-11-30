@@ -68,7 +68,9 @@ export function equalPowerCrossfade(t: number): [number, number] {
 
 ### Bilateral Beats
 
-The stereo source worklet advances at `bpm / (60 * sampleRate)` beats per frame. Each step triggers a left pulse, a right pulse, or a rest. The patterns include continuous alternation, alternating sets with rests, pairs, and spaced pulses. A bass sine uses a 16 ms raised-cosine attack and a quadratic decay. Kick character adds an exponential downward pitch glide and a small second harmonic. The width parameter ranges from identical stereo channels to a hard left/right split. The worklet synthesizes the sound on the audio thread without samples or main-thread timers.
+The stereo source worklet advances at `bpm / (60 * sampleRate)` beats per frame. Each step triggers a left pulse, a right pulse, or a rest. Pulses last 20–2400 ms. By default the worklet fits the ADSR stages to one beat, with a short fade at the boundary if tempo changes. Overlap mode uses a preallocated pool of up to eight hits and keeps each tail on its original side.
+
+The amplitude envelope uses smoothstep attack, quadratic decay, a sustain plateau, and quadratic release. The bass oscillator supports sine, soft triangle, and rounded harmonics. A semitone pitch drop decays exponentially, and a short filtered noise burst and soft drive can shape the attack. The stereo width controls the separation. Per-ear soft limiting and the channel's smoothed 0–0.9 gain feed the master limiter.
 
 ---
 

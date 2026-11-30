@@ -79,6 +79,40 @@ select { background: #1a2231; border: 1px solid var(--line); border-radius: 8px;
 .bilateral-steps .rest { background: #ffffff09; color: #a5b0c3; border-color: var(--line); }
 .bilateral-listening svg { flex-shrink: 0; color: var(--accent); }
 .bilateral-note { margin-top: -5px; line-height: 1.45; }
+.bilateral-overlap { display: flex; align-items: center; gap: 8px; color: #e1d4c5; font-size: .82rem; cursor: pointer; }
+.bilateral-overlap input { appearance: auto; accent-color: #e9a65c; width: 16px; height: 16px; }
+.bilateral-fit { margin-top: -6px; color: #e0c4a4; }
+.bilateral-envelope, .bilateral-tone { display: grid; gap: 12px; min-width: 0; padding: 11px; border: 1px solid var(--line); border-radius: 11px; background: #090f19a3; }
+.bilateral-envelope h3, .bilateral-tone h3 { font-size: .88rem; font-weight: 680; }
+.envelope-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.envelope-title h3 small { color: #f1b97e; font: 500 .68rem var(--mono); margin-left: 4px; }
+.envelope-title button { width: 28px; height: 28px; }
+.envelope-chart {
+  border: 1px solid #ad77443c; border-radius: 8px; padding: 14px 14px 7px;
+  background: radial-gradient(ellipse at 36% 26%, #a3713822, transparent 72%), #0a101a;
+}
+.envelope-plot {
+  position: relative; height: 103px; border-bottom: 1px solid #ba946257; border-left: 1px solid #ba946257;
+  background-image: linear-gradient(#d1a76c19 1px, transparent 1px), linear-gradient(90deg, #d1a76c19 1px, transparent 1px);
+  background-size: 25% 25%;
+}
+.envelope-plot canvas { display: block; width: 100%; height: 100%; }
+.envelope-handle {
+  position: absolute; top: var(--envelope-y); left: var(--envelope-x); z-index: 1;
+  display: grid; place-items: center; width: 31px; height: 32px; transform: translate(-50%, -50%);
+  cursor: ew-resize; touch-action: none;
+}
+.envelope-handle.decay { cursor: move; }
+.envelope-handle:focus-visible { z-index: 2; outline-offset: 1px; border-radius: 6px; }
+.envelope-handle > span {
+  display: grid; place-items: center; min-width: 19px; min-height: 19px; padding: 0 2px;
+  color: #2a1b13; font: 700 .62rem var(--mono); background: #f6b96f; border: 1px solid #ffd4a4; border-radius: 5px;
+  box-shadow: 0 2px 5px #0008;
+}
+.envelope-handle.release > span { background: #e79d87; border-color: #f1b7a4; }
+.envelope-scale { display: flex; justify-content: space-between; margin-top: 5px; color: #c1b4a5; font: .65rem var(--mono); }
+.bilateral-envelope .controls-grid, .bilateral-tone .controls-grid { gap: 9px 11px; }
+.bilateral-envelope .control, .bilateral-tone .control { font-size: .78rem; }
 .controls-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
 .control { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 5px; font-size: .875rem; }
 output, .beat-display strong { color: var(--accent); font: 500 .75rem var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -111,7 +111,27 @@ export interface BilateralParams {
   kick: number;
   width: number;
   pattern: keyof typeof bilateralPatterns;
+  shape?: BilateralShape;
 }
+
+export const bilateralWaveforms = {
+  sine: 'Sine', triangle: 'Soft triangle', rounded: 'Round harmonics',
+} as const;
+
+export interface BilateralShape {
+  attackMs: number;
+  decayMs: number;
+  sustain: number;
+  releaseMs: number;
+  waveform: keyof typeof bilateralWaveforms;
+  pitchDrop: number;
+  pitchDecayMs: number;
+  transient: number;
+  drive: number;
+  overlap: boolean;
+}
+
+export const bilateralLength = { min: 20, max: 2400 };
 
 export const defaultBilateral: BilateralParams = {
   enabled: false, volume: 0.42, bpm: 68, pitchHz: 68, lengthMs: 180, kick: 0.32, width: 1, pattern: 'alternate',

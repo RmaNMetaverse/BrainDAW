@@ -1,7 +1,7 @@
 import { database } from './database';
 import { presetCategories } from './factoryPresets';
 import { useAudioStore } from './useAudioStore';
-import { bilateralPatterns, defaultBilateral, type BilateralParams, type BrainwaveParams, type NatureParams, type NeuroScapePreset, type SessionStage, type SynthPadParams } from '../types/audio';
+import { bilateralLength, bilateralPatterns, bilateralWaveforms, defaultBilateral, type BilateralParams, type BrainwaveParams, type NatureParams, type NeuroScapePreset, type SessionStage, type SynthPadParams } from '../types/audio';
 
 type Obj = Record<string, unknown>;
 const object = (value: unknown): Obj => value && typeof value === 'object' && !Array.isArray(value) ? value as Obj : {};
@@ -10,6 +10,12 @@ const string = (value: unknown, limit: number) => typeof value === 'string' && v
 const choice = (value: unknown, values: readonly string[]) => typeof value === 'string' && values.includes(value);
 const levels = (value: Obj, keys: string[]) => keys.every((key) => number(value[key], 0, 1));
 const categories = Object.keys(presetCategories);
+function isBilateralShape(value: unknown) {
+  const shape = object(value);
+  return typeof shape.overlap === 'boolean' && choice(shape.waveform, Object.keys(bilateralWaveforms)) &&
+    levels(shape, ['sustain', 'transient', 'drive']) && number(shape.pitchDrop, 0, 48) && number(shape.pitchDecayMs, 5, 350) &&
+    ['attackMs', 'decayMs', 'releaseMs'].every((key) => number(shape[key], 0, bilateralLength.max));
+}
 const isNatureSound = (sound: Obj) => typeof sound.biome === 'string' && /^[a-z0-9_-]{1,64}$/.test(sound.biome) &&
   levels(sound, ['rainIntensity', 'thunderProbability', 'thunderDistance', 'windGustiness', 'wildlifeDensity', 'insectBed', 'waterFlow', 'stereoWidth', 'reverbSpace', 'surrealDepth']) &&
   ['fireCrackle', 'fireWarmth'].every((key) => sound[key] === undefined || number(sound[key], 0, 1));
@@ -41,7 +47,8 @@ export function parsePreset(value: unknown): NeuroScapePreset {
     levels(pad, ['filterLfoDepth', 'evolutionSpeed', 'shimmerAmount']) && number(pad.reverbDecaySec, 2, 16) &&
     (data.bilateral === undefined || (typeof bilateral.enabled === 'boolean' && levels(bilateral, ['volume', 'kick', 'width']) &&
       choice(bilateral.pattern, Object.keys(bilateralPatterns)) && number(bilateral.bpm, 30, 180) &&
-      number(bilateral.pitchHz, 45, 160) && number(bilateral.lengthMs, 70, 300)));
+      number(bilateral.pitchHz, 45, 160) && number(bilateral.lengthMs, bilateralLength.min, bilateralLength.max) &&
+      (bilateral.shape === undefined || isBilateralShape(bilateral.shape))));
   if (!valid) throw new Error('This file does not contain a valid BrainDAW preset.');
 
   let timeline: SessionStage[] | undefined;

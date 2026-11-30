@@ -142,7 +142,7 @@ export interface BiomePackManifest {
 
 ## 2. State Management (`src/store/useAudioStore.ts`)
 
-The fourth channel stores Bilateral Beats pattern, tempo, bass pitch, pulse length, kick character, stereo width, volume, and power. Older presets may omit it and load with the engine off. The preset library combines text search, categories, and enabled-engine filters. A separate exact-match option limits results to the selected combination. Grid cards identify the enabled engines with labeled icons.
+The fourth channel stores Bilateral Beats pattern, tempo, bass pitch, pulse length, kick harmonics, stereo width, volume, and power. Its optional shape stores attack, decay, sustain, release, waveform, pitch drop and decay, transient, drive, and tail overlap. Older bilateral presets receive shape defaults from their original length and kick controls. Older presets without the channel load with it off. The graphical envelope supports touch, pointer, and keyboard edits. The preset library combines text search, categories, and enabled-engine filters. A separate exact-match option limits results to the selected combination. Grid cards identify the enabled engines with labeled icons.
 
 Use **Zustand v5** with `subscribeWithSelector` middleware:
 - **UI State:** `isPlaying`, `isMuted`, `masterVolume`, `activePresetId`, `sleepTimerRemainingSec`, `activeMobileTab` (`'brainwave' | 'nature' | 'synthPad'`), `biomeLoadingState`, `usingProceduralFallback`.
