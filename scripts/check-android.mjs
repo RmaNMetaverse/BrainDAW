@@ -55,7 +55,10 @@ try {
   await waitFor(readAudio, (audio) => audio?.state === 'running' && audio.peak > 0.005, 'Android Web Audio was silent.');
   await waitFor(() => adb('shell', 'dumpsys', 'activity', 'services', app),
     (services) => services?.includes('StudioPlaybackService') && services.includes('isForeground=true'), 'Media playback was not foregrounded.');
-  await page.getByRole('combobox', { name: 'Session preset' }).selectOption('four-seasons-still');
+  await page.getByRole('button', { name: /^Session preset,/ }).click();
+  const presets = page.getByRole('dialog', { name: 'Preset library' });
+  await presets.getByRole('searchbox', { name: 'Search presets' }).fill('Four Corners at Dusk');
+  await presets.getByRole('button', { name: /^Four Corners at Dusk/ }).click();
   await page.getByRole('button', { name: 'Nature', exact: true }).click();
   await page.getByText('Four-corner mix active', { exact: true }).waitFor();
   await waitFor(readAudio, (audio) => audio?.peak > 0.002, 'The four-corner Nature mix was silent.');

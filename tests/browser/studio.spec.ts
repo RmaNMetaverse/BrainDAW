@@ -1,5 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { bilateralPatterns } from '../../src/types/audio';
+
+const sessionPreset = (page: Page) => page.getByRole('button', { name: /^Session preset,/ });
 
 test('first click starts the original three layers in the four-engine console', async ({ page }) => {
   const errors: string[] = [];
@@ -70,8 +72,11 @@ test('a custom mix and timeline survive an IndexedDB round trip', async ({ page 
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('Test-Mix.json');
   await page.reload();
-  await expect(page.getByRole('combobox', { name: 'Session preset' })).toContainText('Test Mix');
-  await page.getByRole('combobox', { name: 'Session preset' }).selectOption({ label: 'Test Mix' });
+  await sessionPreset(page).click();
+  const library = page.getByRole('dialog', { name: 'Preset library' });
+  await library.getByRole('searchbox', { name: 'Search presets' }).fill('Test Mix');
+  await library.getByRole('button', { name: /^Test Mix/ }).click();
+  await expect(sessionPreset(page)).toHaveText('Test Mix');
   await expect(page.getByRole('slider', { name: 'Master', exact: true })).toHaveAttribute('aria-valuenow', '0');
   await page.getByRole('button', { name: 'Session timeline' }).click();
   await expect(page.getByLabel('Target beat (Hz)')).toHaveValue('4.25');
@@ -90,13 +95,18 @@ test('the installed web app starts field audio with the network disconnected', a
 test('searchable factory sessions apply their sound settings and preserve metadata in exports', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Preset library' }).click();
+  const trigger = sessionPreset(page);
+  await expect(trigger).toHaveText('Deep Theta Rainforest');
+  await trigger.press('Enter');
   const library = page.getByRole('dialog', { name: 'Preset library' });
+  await expect(library.getByRole('button', { name: /^Deep Theta Rainforest/ })).toHaveAttribute('aria-pressed', 'true');
   await library.getByLabel('Category').selectOption('psychedelic');
   await library.getByRole('searchbox', { name: 'Search presets' }).fill('magic mushroom');
   await expect(library.getByRole('button', { name: /Warm Drift/ })).toHaveCount(0);
   await library.getByRole('button', { name: /Psilocybin.*Bloom/ }).click();
-  await expect(page.getByLabel('Session preset')).toHaveValue('psilocybin-bloom');
+  await expect(library).toBeHidden();
+  await expect(trigger).toHaveAccessibleName(/Session preset, Psilocybin.*Bloom/);
+  await expect(trigger).toBeFocused();
   await expect(page.getByLabel('Entrainment mode')).toHaveValue('hybrid');
   await expect(page.getByRole('button', { name: 'Session timeline 3 stages' })).toBeVisible();
   await page.getByRole('button', { name: 'Play', exact: true }).click();
@@ -158,7 +168,7 @@ test('lucid dreaming sessions are searchable and the speaker mix loads its isoch
   await expect(library.getByRole('button', { name: /Lucid Dreaming.*Bedtime Drift/ })).toBeVisible();
   await expect(library.getByRole('button', { name: /Lucid Dreaming.*Return to Sleep/ })).toBeVisible();
   await library.getByRole('button', { name: /Lucid Dreaming.*Speaker Mix/ }).click();
-  await expect(page.getByLabel('Session preset')).toHaveValue('lucid-dreaming-speakers');
+  await expect(sessionPreset(page)).toHaveAccessibleName(/Session preset, Lucid Dreaming.*Speaker Mix/);
   await expect(page.getByLabel('Entrainment mode')).toHaveValue('isochronic');
   await page.getByRole('button', { name: 'Session timeline 2 stages' }).click();
   await expect(page.getByLabel('Target beat (Hz)').last()).toHaveValue('4.9');
@@ -258,7 +268,9 @@ test('the Bilateral envelope follows its stages and optionally rings across beat
 test('the Bilateral graph is draggable and keyboard edits persist in exported presets', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('combobox', { name: 'Session preset' }).selectOption('bilateral-soft-step');
+  await sessionPreset(page).click();
+  const library = page.getByRole('dialog', { name: 'Preset library' });
+  await library.getByRole('button', { name: /^Bilateral.*Soft Step/ }).click();
   await page.getByRole('button', { name: 'Bilateral Beats', exact: true }).click();
   await page.getByRole('slider', { name: 'Pulse length' }).press('End');
   await expect(page.getByText(/Fitted to one beat/)).toBeVisible();

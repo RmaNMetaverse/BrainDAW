@@ -40,7 +40,7 @@ function presetSound(preset: NeuroScapePreset) {
   ].filter(Boolean).join(' / ');
 }
 
-export function PresetManagerModal({ onClose, onChange }: { onClose: () => void; onChange: () => void }) {
+export function PresetManagerModal({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<PresetCategory | 'all'>('all');
@@ -86,7 +86,6 @@ export function PresetManagerModal({ onClose, onChange }: { onClose: () => void;
     setCategory('custom');
     setQuery('');
     resetEngines();
-    onChange();
     setMessage('Saved ' + preset.name + '.');
   }
 
@@ -162,7 +161,6 @@ export function PresetManagerModal({ onClose, onChange }: { onClose: () => void;
                     await deletePreset(preset.id);
                     setPendingDelete(undefined);
                     setItems(await listPresets());
-                    onChange();
                   })}>Delete</button>
                 </div> : <button className="icon-button preset-trash" type="button" aria-label={'Delete ' + preset.name}
                   onClick={() => setPendingDelete(preset.id)}><Trash2 size={15} /></button>)}

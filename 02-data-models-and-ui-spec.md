@@ -211,7 +211,7 @@ The exact same React components power all 5 platforms, adapting cleanly across b
 ### Desktop & Web (`>= 1024px`) — 3-Column Studio Console
 ```text
 ┌─────────────────────────────────────────────────────────────────────────┐
-│ [● PLAY]  [Preset Selector ▼]  [~~ Live Visualizer ~~]  [Timer] [Master]│
+│ [● PLAY]  [Session Preset ▦]   [~~ Live Visualizer ~~]  [Timer] [Master]│
 ├───────────────────────┬─────────────────────────┬───────────────────────┤
 │   1. BRAINWAVE (Cyan) │   2. NATURE (Emerald)   │  3. SYNTH PAD (Violet)│
 │  [ON]  Vol Fader      │  [ON]  Vol Fader        │  [ON]  Vol Fader      │
@@ -225,6 +225,7 @@ The exact same React components power all 5 platforms, adapting cleanly across b
 └───────────────────────┴─────────────────────────┴───────────────────────┘
 ```
 - Keyboard shortcuts: `Space` (Play/Pause), `M` (Master Mute), `1`/`2`/`3` (Toggle channel enable).
+- The session preset button shows the active preset and opens the searchable preset grid on every layout.
 
 ### Tablet (`768px – 1023px`) — Pinned Mini-Mixer + 2-Column Workspace
 - Top Master Transport bar + pinned horizontal 3-channel volume balance strip.

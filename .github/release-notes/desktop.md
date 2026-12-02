@@ -2,7 +2,7 @@
 
 This Tauri release includes the same studio as BrainDAW Web, plus native preset and biome file dialogs and tray controls for playback, mute, and quit.
 
-Bilateral Beats now has more output, a 20 ms to 2.4 second pulse range, a draggable ADSR envelope, and drum-synth controls for waveform, pitch sweep, transient, and drive.
+Click the current session preset in the transport to open the searchable preset grid and choose a mix.
 
 - **Windows x64** — Choose the EXE or MSI installer. Both use Microsoft Edge WebView2.
 - **macOS** — The universal disk image contains the app for Apple Silicon and Intel.

@@ -19,7 +19,7 @@ BrainDAW is a single-window sound studio that combines brainwave tones, field-re
 https://github.com/user-attachments/assets/4ddbce67-421e-4e2a-969d-102f1ce68fca
 
 
-Select a session preset and press Play. Use stereo headphones for binaural and bilateral playback. Each engine has a level and an independent power switch. Switching off fades and stops that engine's audio processing while keeping its level and settings. Space toggles playback, M toggles master mute, and 1–4 toggle the engines in channel order.
+Click the current session preset in the transport to browse the grid, choose a preset, and press Play. Use stereo headphones for binaural and bilateral playback. Each engine has a level and an independent power switch. Switching off fades and stops that engine's audio processing while keeping its level and settings. Space toggles playback, M toggles master mute, and 1–4 toggle the engines in channel order.
 
 In **Nature → Nature blend**, drag toward a corner to bring its sound forward. The defaults are Fireside, Rainstorm, Ocean Coast, and Rainforest. **Center mix** sets each share to 25%. Select a corner below the pad to choose its source and edit its own controls. The arrow keys move the pad and Home centers it. Switching corners keeps the edits you already made.
 
