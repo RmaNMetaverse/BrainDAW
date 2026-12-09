@@ -2,7 +2,9 @@
 
 BrainDAW - Best Digital Audio Drug Tool - Free Brainwaves + EMDR Bilateral Beats + Nature Sounds + Pad Synth
 
-https://github.com/user-attachments/assets/6a23992e-97c6-41fa-ad80-879dcd7f5b9c
+
+
+https://github.com/user-attachments/assets/9159a4c3-22fe-46c6-b3c5-516fb022c5d0
 
 
 BrainDAW is a single-window sound studio that combines brainwave tones, field-recorded nature, generative synth pads, and bilateral beats. The same interface ships as an offline web app, a Tauri desktop app, and a Capacitor mobile app.
